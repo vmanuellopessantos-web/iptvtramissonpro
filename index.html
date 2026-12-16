@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Link — Partilhar transmissão</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--muted:#aab5cc;--accent:#39a6ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1020,#172744);color:#f4f7ff;font:16px system-ui,Arial,sans-serif;min-height:100vh}
+main{width:min(920px,94%);margin:28px auto}.brand{font-weight:800;letter-spacing:.08em;color:#8bcaff}
+h1{font-size:clamp(28px,5vw,42px);margin:8px 0}p{color:var(--muted);line-height:1.5}
+.panel{background:#151d32;border:1px solid #293754;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 12px 35px #0004}
+label{display:block;font-weight:650;margin:12px 0 7px}input{width:100%;padding:13px;border-radius:10px;border:1px solid #405170;background:#0c1426;color:white;font:inherit}
+button{border:0;border-radius:10px;padding:12px 16px;margin:10px 7px 0 0;background:var(--accent);color:#061426;font-weight:750;font-size:15px;cursor:pointer}
+button.secondary{background:#2a3854;color:white}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:4px}.code{font:700 19px ui-monospace,monospace;letter-spacing:.06em;overflow-wrap:anywhere;color:#9bd3ff;background:#0a1324;padding:14px;border-radius:10px;min-height:50px}
+.player{width:100%;aspect-ratio:16/9;background:#05080f;border:1px solid #34435e;border-radius:12px;overflow:hidden}
+iframe{width:100%;height:100%;border:0;background:#05080f}
+.notice{font-size:13px;border-left:3px solid #e8b44d;padding:8px 12px;background:#282313;border-radius:5px;color:#f5dfad}
+.small{font-size:13px}.status{color:#9fe2b0;min-height:22px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">TV LINK / LOCAL SHARE</div>
+  <h1>Vê a transmissão noutro ecrã</h1>
+  <p>Coloca um endereço de vídeo autorizado, cria um código e envia-o para outro telemóvel, computador ou TV com navegador.</p>
+
+  <section class="panel">
+    <h2>1. Escolher transmissão</h2>
+    <label for="streamUrl">Endereço da transmissão (URL)</label>
+    <input id="streamUrl" type="url" placeholder="https://exemplo.com/stream.m3u8" autocomplete="url">
+    <div class="actions">
+      <button id="makeCode">Criar código</button>
+      <button class="secondary" id="openStream">Abrir transmissão neste dispositivo</button>
+    </div>
+    <p class="small">Alguns sites bloqueiam a reprodução dentro desta página. Nesse caso, usa “Abrir transmissão”.</p>
+  </section>
+
+  <section class="panel">
+    <h2>2. Partilhar com outro dispositivo</h2>
+    <p>Envia este código. No outro dispositivo, abre este mesmo ficheiro/site e escolhe “Usar código”.</p>
+    <div id="shareCode" class="code">O teu código aparece aqui</div>
+    <div class="actions">
+      <button id="copyCode">Copiar código</button>
+      <button class="secondary" id="share">Partilhar…</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>3. Receber código</h2>
+    <label for="receiveCode">Cola aqui o código recebido</label>
+    <input id="receiveCode" placeholder="Cola o código aqui">
+    <div class="actions"><button id="useCode">Usar código e abrir</button></div>
+  </section>
+
+  <section class="panel">
+    <h2>Pré-visualização</h2>
+    <div class="player"><iframe id="preview" title="Pré-visualização" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" allowfullscreen></iframe></div>
+    <p class="small">Se o vídeo não aparecer, o site de origem pode não permitir incorporação. A página não contorna bloqueios, DRM ou autenticação.</p>
+  </section>
+
+  <p class="notice">Importante: esta página partilha o endereço da transmissão — não envia o vídeo de um dispositivo para outro nem transforma um link num canal de TV. Cada dispositivo liga-se diretamente à origem. Usa apenas transmissões que tens autorização para ver e partilhar.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let currentUrl = "";
+
+function validUrl(value){
+  try { const u = new URL(value); return u.protocol === "https:" || u.protocol === "http:"; }
+  catch { return false; }
+}
+function encodeCode(url){
+  const bytes = new TextEncoder().encode(url);
+  let binary = "";
+  bytes.forEach(b => binary += String.fromCharCode(b));
+  return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function decodeCode(code){
+  let b64 = code.trim().replace(/-/g,"+").replace(/_/g,"/");
+  b64 += "=".repeat((4-b64.length%4)%4);
+  const binary = atob(b64);
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function setStatus(msg){ $("status").textContent = msg; }
+function loadUrl(url){
+  if(!validUrl(url)){ setStatus("Código ou endereço inválido. Usa um link http:// ou https://."); return; }
+  currentUrl = url;
+  $("streamUrl").value = url;
+  $("preview").src = url;
+  setStatus("Endereço carregado. Se não aparecer, abre diretamente no site de origem.");
+}
+$("makeCode").addEventListener("click",()=>{
+  const url = $("streamUrl").value.trim();
+  if(!validUrl(url)){setStatus("Insere primeiro um endereço http:// ou https:// válido.");return;}
+  currentUrl = url;
+  $("shareCode").textContent = encodeCode(url);
+  setStatus("Código criado. Envia-o ao outro dispositivo.");
+});
+$("copyCode").addEventListener("click",async()=>{
+  const code = $("shareCode").textContent;
+  if(!code || code==="O teu código aparece aqui"){setStatus("Cria primeiro um código.");return;}
+  try{await navigator.clipboard.writeText(code);setStatus("Código copiado.");}
+  catch{setStatus("Não foi possível copiar automaticamente. Seleciona o código e copia-o.");}
+});
+$("share").addEventListener("click",async()=>{
+  const code = $("shareCode").textContent;
+  if(!code || code==="O teu código aparece aqui"){setStatus("Cria primeiro um código.");return;}
+  if(navigator.share){try{await navigator.share({title:"Código TV Link",text:"Abre a página TV Link e cola este código: "+code});}catch{}}
+  else {try{await navigator.clipboard.writeText(code);setStatus("Partilha não suportada aqui; código copiado.");}catch{setStatus("Copia o código manualmente.");}}
+});
+$("useCode").addEventListener("click",()=>{
+  try{const url=decodeCode($("receiveCode").value);loadUrl(url);}
+  catch{setStatus("Não consegui ler esse código. Confirma se foi copiado por inteiro.");}
+});
+$("openStream").addEventListener("click",()=>{
+  const url=$("streamUrl").value.trim();
+  if(!validUrl(url)){setStatus("Insere um endereço válido primeiro.");return;}
+  window.open(url,"_blank","noopener,noreferrer");
+});
+</script>
+</body>
+</html>
